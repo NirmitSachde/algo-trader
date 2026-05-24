@@ -1,0 +1,27 @@
+services:
+  live-runner:
+    build: .
+    env_file: .env
+    volumes:
+      - ./data:/app/data
+    restart: unless-stopped
+    command: python -m trader.cli live
+
+  dashboard:
+    build: .
+    env_file: .env
+    volumes:
+      - ./data:/app/data
+    ports:
+      - "8501:8501"
+    restart: unless-stopped
+    command: streamlit run src/trader/app/streamlit_app.py --server.port=8501 --server.address=0.0.0.0
+
+  backtest:
+    build: .
+    env_file: .env
+    volumes:
+      - ./data:/app/data
+    command: python -m trader.cli backtest --strategy mean_reversion
+    profiles:
+      - tools
