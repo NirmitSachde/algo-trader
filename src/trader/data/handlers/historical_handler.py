@@ -60,6 +60,14 @@ class HistoricalDataHandler(DataHandler):
                 log.warning("parquet not found, skipping", symbol=sym, path=str(path))
                 continue
             df = pl.read_parquet(str(path))
+            # Normalise the date column — yfinance reset_index() names it "index" or "Date"
+            for candidate in ("index", "Date", "Datetime"):
+                if candidate in df.columns:
+                    df = df.rename({candidate: "date"})
+                    break
+            # Cast to Date type if it's a datetime
+            if df["date"].dtype == pl.Datetime or str(df["date"].dtype).startswith("Datetime"):
+                df = df.with_columns(pl.col("date").cast(pl.Date))
             if self._start:
                 df = df.filter(pl.col("date") >= pl.lit(self._start).str.to_date())
             if self._end:
