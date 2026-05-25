@@ -120,14 +120,25 @@ def bootstrap_sharpe_ci(
     return (low, high)
 
 
-def full_report(equity_curve: list[float], n_trials: int = 4) -> dict[str, float]:
+def full_report(
+    equity_curve: list[float],
+    n_trials: int = 4,
+    benchmark_returns: Optional[np.ndarray] = None,
+    periods_per_year: int = 252,
+) -> dict[str, float]:
+    """Quant + portfolio-analytics metrics in a single flat dict.
+
+    If *benchmark_returns* is supplied (e.g. daily SPY returns aligned to the
+    equity curve), the report is extended with beta, alpha, tracking error,
+    information ratio, Treynor ratio, R², and up/down capture ratios.
+    """
     rets = _returns_array(equity_curve)
     sr = sharpe_ratio(rets)
     skew = float(pd.Series(rets).skew()) if len(rets) > 3 else 0.0
     kurt = float(pd.Series(rets).kurtosis()) if len(rets) > 3 else 0.0
     ci_low, ci_high = bootstrap_sharpe_ci(equity_curve)
     dsr = deflated_sharpe_ratio(sr, n_trials, len(rets), skew, kurt)
-    return {
+    report: dict[str, float] = {
         "sharpe": sr,
         "sortino": sortino_ratio(rets),
         "calmar": calmar_ratio(equity_curve),
@@ -141,3 +152,8 @@ def full_report(equity_curve: list[float], n_trials: int = 4) -> dict[str, float
         "skewness": skew,
         "excess_kurtosis": kurt,
     }
+    if benchmark_returns is not None:
+        from trader.eval.portfolio_analytics import portfolio_analytics_report
+        pa = portfolio_analytics_report(rets, benchmark_returns, periods_per_year)
+        report.update(pa)
+    return report
